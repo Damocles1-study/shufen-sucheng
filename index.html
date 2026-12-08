@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="paper">
+<html lang="zh-CN" data-theme="manga">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f3e9d2">
+<meta name="theme-color" content="#ffd23f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="数分速成">
@@ -15,19 +15,31 @@
 <script>
 /* 首屏前先套用主题，避免闪烁 */
 (function(){try{var s=JSON.parse(localStorage.getItem('sf.settings')||'{}');var d=document.documentElement;
-d.dataset.theme=s.theme||'paper';d.style.setProperty('--fs',(s.fs||17)+'px');d.style.setProperty('--lh',s.lh||1.85);
+var T=['manga','tone','night'];d.dataset.theme=T.indexOf(s.theme)>=0?s.theme:'manga';d.style.setProperty('--fs',(s.fs||17)+'px');d.style.setProperty('--lh',s.lh||1.85);
 d.dataset.font=s.font||'sans';if(s.motion===false)d.dataset.motion='off';}catch(e){}})();
 </script>
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
 <div id="warm-filter" aria-hidden="true"></div>
+<!-- 全局网点 / 排线纹理（漫画风草图与高亮共用） -->
+<svg class="sk-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="sk-tone" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--blue-soft);stroke:none"/><circle cx="3" cy="3" r="1.25" style="fill:var(--blue);stroke:none"/></pattern>
+    <pattern id="sk-tone2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" style="fill:var(--yellow-soft);stroke:none"/><circle cx="2" cy="2" r="1.1" style="fill:var(--orange);stroke:none"/></pattern>
+    <pattern id="sk-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--green-soft);stroke:none"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--green);stroke-width:1.5"/></pattern>
+    <pattern id="sk-hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" style="fill:var(--pink-soft);stroke:none"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--accent);stroke-width:1.5"/></pattern>
+    <pattern id="sk-red" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--red-soft);stroke:none"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--red);stroke-width:1.6"/></pattern>
+    <marker id="sk-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink);stroke:none"/></marker>
+    <marker id="sk-arr-r" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--red);stroke:none"/></marker>
+  </defs>
+</svg>
 
 <!-- 顶栏 -->
 <header class="topbar" id="topbar">
   <button class="icon-btn only-narrow" id="btn-menu" aria-label="打开目录"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <a class="brand" href="#/home" aria-label="回到首页">
-    <span class="brand-mark">∫</span><span class="brand-text">数分考试速成</span>
+    <span class="brand-mark" aria-hidden="true">∫</span><span class="brand-text">数分考试速成</span>
   </a>
   <div class="topbar-mid" id="crumb"></div>
   <div class="topbar-actions">
@@ -55,7 +67,7 @@ d.dataset.font=s.font||'sans';if(s.motion===false)d.dataset.motion='off';}catch(
     <div class="nav-title">工具</div>
     <div class="nav-group">
       <a href="#/cheat" data-nav="cheat"><i>≡</i>速查表</a>
-      <a href="#/settings" data-nav="settings"><i>⚙</i>设置与贴纸</a>
+      <a href="#/settings" data-nav="settings"><i>⚙</i>设置</a>
     </div>
   </nav>
   <div class="scrim" id="scrim"></div>
@@ -148,8 +160,12 @@ d.dataset.font=s.font||'sans';if(s.motion===false)d.dataset.motion='off';}catch(
 <script src="data/p2.js"></script>
 <script src="data/p3.js"></script>
 <script src="data/p4.js"></script>
+<script src="data/p5.js"></script>
 <script src="data/exams.js"></script>
 <script src="data/cheat.js"></script>
+<script src="data/life.js"></script>
+<script src="data/enhance.js"></script>
+<script src="assets/js/sketch.js"></script>
 <script src="assets/js/vis.js"></script>
 <script src="assets/js/app.js"></script>
 </body>

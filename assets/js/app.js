@@ -11,13 +11,15 @@ if (isApple) html.classList.add('apple');
 /* ---------------- 存储 ---------------- */
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sf.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch (e) { toast('存储空间不足，贴纸图片可能太大'); } }
+  set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch (e) { toast('浏览器存储空间不足'); } }
 };
-const DEF = { theme: 'paper', warm: 0, fs: 17, lh: 1.85, font: 'sans', motion: true, glass: true, qmode: 'auto', reveal: false, stars: true, sticker: true, autoTimer: false };
+const DEF = { theme: 'manga', warm: 0, fs: 17, lh: 1.85, font: 'sans', motion: true, glass: true, qmode: 'auto', reveal: false, stars: true, pop: true, autoTimer: false };
 let S = Object.assign({}, DEF, store.get('settings', {}));
+if (!['manga', 'tone', 'night'].includes(S.theme)) S.theme = S.theme === 'night' ? 'night' : 'manga';
+delete S.sticker;
 let PROG = store.get('progress', {});   // id -> ok | wrong | seen
 let NOTES = store.get('notes', {});
-let STK = store.get('stickers', {});    // slot -> dataURL
+try { localStorage.removeItem('sf.stickers'); } catch (e) {}
 const saveS = () => store.set('settings', S);
 const saveP = () => { store.set('progress', PROG); updateBadges(); };
 
@@ -65,14 +67,24 @@ function daysLeft() { const d = new Date(SF.examDate + 'T09:00:00+08:00') - new 
 function chProblems(ch) { return SF.problems.filter(p => p.ch === ch); }
 function stats(list) { list = list || SF.problems; let ok = 0, wrong = 0, seen = 0; list.forEach(p => { const s = PROG[p.id]; if (s === 'ok') ok++; else if (s === 'wrong') wrong++; else if (s === 'seen') seen++; }); return { ok, wrong, seen, total: list.length }; }
 function updateBadges() { const w = stats().wrong; $('#wrong-count').textContent = w || ''; }
-function stickerList() { return Object.values(STK).filter(Boolean); }
-function randomSticker() { const l = stickerList(); return l.length ? l[Math.floor(Math.random() * l.length)] : null; }
-function popSticker() {
-  if (!S.sticker) return; const src = randomSticker(); if (!src) return;
-  let el = $('.sticker-float'); if (!el) { el = document.createElement('div'); el.className = 'sticker-float'; el.innerHTML = '<img alt="">'; document.body.appendChild(el); }
-  el.querySelector('img').src = src; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1700);
+/* 漫画效果：答对、打勾、交卷时弹出“拿下！”爆炸框 + 墨墨 */
+const POP_WORDS = ['拿下！', '稳了！', '搞定！', '漂亮！', '会了！'];
+function popSticker(word) {
+  if (!S.pop) return;
+  let el = $('.pop-burst');
+  if (!el) {
+    el = document.createElement('div'); el.className = 'pop-burst'; el.setAttribute('aria-hidden', 'true');
+    let pts = []; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, rr = i % 2 ? 36 : 50; pts.push((50 + rr * Math.cos(a) * 1.25).toFixed(1) + ',' + (50 + rr * Math.sin(a)).toFixed(1)); }
+    let lines = ''; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .1; lines += `<line x1="${(50 + 54 * Math.cos(a) * 1.25).toFixed(1)}" y1="${(50 + 54 * Math.sin(a)).toFixed(1)}" x2="${(50 + 64 * Math.cos(a) * 1.25).toFixed(1)}" y2="${(50 + 64 * Math.sin(a)).toFixed(1)}"/>`; }
+    el.innerHTML = `<svg class="burst" viewBox="-30 -20 160 140" preserveAspectRatio="none"><g class="lines">${lines}</g><polygon class="b1" points="${pts.join(' ')}"/></svg><div class="pop-in">${SF.mascot('happy', 54)}<span class="pop-t"></span></div>`;
+    document.body.appendChild(el);
+  }
+  $('.pop-t', el).textContent = word || POP_WORDS[Math.floor(Math.random() * POP_WORDS.length)];
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
-function stickerImg(cls) { if (!S.sticker) return ''; const s = randomSticker(); return s ? `<img class="${cls || ''}" src="${s}" alt="">` : ''; }
+function stickerImg(mood, size) { return SF.mascot(mood || 'happy', size || 72); }
+function say(mood, html, cls) { return `<div class="say ${cls || ''}">${SF.mascot(mood, 52)}<div class="bubble">${html}</div></div>`; }
+function mountMascots(root) { $$('.mm-slot', root).forEach(el => { el.outerHTML = SF.mascot(el.dataset.mood || 'happy', +el.dataset.size || 52); }); }
 
 /* ---------------- 路由 ---------------- */
 const routes = [];
@@ -87,6 +99,7 @@ function render() {
     if (m) { fn(m, params); break; }
   }
   if (window.katex) $$('.math-pending', app).length && 0;
+  mountMascots(app); SF.mountSketch && SF.mountSketch(app);
   SF.vis && SF.vis.mountAll(app);
   markNav(path);
   current = h;
@@ -133,6 +146,7 @@ route(/^\/home$/, () => {
   app.innerHTML = `<div class="page">
   <section class="hero">
     <div class="card hero-main">
+      <div class="speed" aria-hidden="true"></div>
       <p class="eyebrow">数学分析选讲 · 考察课</p>
       <h1>把会的题<em>拿稳</em>，<br>把能拿的分<em>拿到</em>。</h1>
       <p class="lead">按课件 14 节整理：每节一句话讲明白在干嘛，每道练习题拆到不跳步，最后给你能直接抄上卷子的<b>标准答题格式</b>。</p>
@@ -141,7 +155,7 @@ route(/^\/home$/, () => {
         <a class="btn" href="#/bank">直接刷题</a>
         <a class="btn ghost" href="#manual">先看说明书 ↓</a>
       </div>
-      <div class="doodle">∫</div>
+      <div class="doodle">${SF.mascot('happy', 86)}</div>
     </div>
     <div class="card count-card">
       <div>
@@ -153,7 +167,7 @@ route(/^\/home$/, () => {
         <div class="progress-bar" style="margin-top:6px"><i style="width:${pct}%"></i></div>
         <div class="stat-row"><span><b>${st.ok}</b>会了</span><span><b>${st.wrong}</b>错题</span><span><b>${st.total - st.ok - st.wrong}</b>待攻克</span></div>
       </div>
-      ${stickerImg('') ? `<div style="text-align:right;margin-top:-10px">${stickerImg('').replace('<img', '<img style="width:84px;height:84px;object-fit:contain"')}</div>` : ''}
+      ${say(daysLeft() > 7 ? 'calm' : 'shock', daysLeft() > 7 ? '<b>墨墨：</b>时间够用，按路线一天一节，稳稳来。' : '<b>墨墨：</b>冲刺期！先刷错题和速查表，别再开新坑。')}
     </div>
   </section>
 
@@ -163,7 +177,7 @@ route(/^\/home$/, () => {
   </section>
 
   <section class="grid g4 quick-grid">
-    <a class="card" href="#/learn"><div class="q-ico">讲</div><h4>知识讲解</h4><p>14 节，每节先说人话，再给工具和图</p></a>
+    <a class="card" href="#/learn"><div class="q-ico">讲</div><h4>知识讲解</h4><p>14 节，生活例子开场，再给工具、图和课件例题</p></a>
     <a class="card" href="#/bank"><div class="q-ico">题</div><h4>题库精讲</h4><p>${SF.problems.length} 道，按章节/题型/难度筛</p></a>
     <a class="card" href="#/cheat"><div class="q-ico">查</div><h4>速查表</h4><p>考前一页过完的公式和套路</p></a>
     <a class="card" href="#/exam"><div class="q-ico">考</div><h4>模拟卷</h4><p>3 套，带计时，交卷后自动批改</p></a>
@@ -175,24 +189,25 @@ route(/^\/home$/, () => {
       <h3 style="margin-top:4px">推荐用法（基础薄弱也能跟上）</h3>
       <div class="manual-step"><div class="no"></div><div><h4>每天打开「速成路线」</h4><p>14 天，每天只有 4～6 道题。先吃“必拿分”，“冲刺分”有空再看。</p></div></div>
       <div class="manual-step"><div class="no"></div><div><h4>先读该节「知识讲解」的“说人话”</h4><p>只要 3 分钟。看懂这一节到底在干嘛、有哪几个工具，就够做题了，不用彻底弄懂定义。</p></div></div>
-      <div class="manual-step"><div class="no"></div><div><h4>做题：先自己想 2 分钟，再看解析</h4><p>解析按“题目在说啥 → 考什么 → 怎么想到 → 考场第一步 → 分步详解 → 标准答题格式”排好。打开「逐步揭示」，一步一步点开，像有人在旁边带你做。</p></div></div>
+      <div class="manual-step"><div class="no"></div><div><h4>做题：先自己想 2 分钟，再看解析</h4><p>解析按“题目在说啥 → 考什么 → 怎么想到 → 考场草图 → 第一步 → 分步详解（每一格都写清背后的知识点，配草稿图怎么变）→ 标准答题格式”排好。打开「逐步揭示」，一格一格点开，像看连环画。</p></div></div>
       <div class="manual-step"><div class="no"></div><div><h4>看不懂就点「拆成小题」</h4><p>部分难题拆成 3～4 个台阶，从最简单的小问题一步步变成原题。</p></div></div>
       <div class="manual-step"><div class="no"></div><div><h4>做完一定点「会了」或「还不会」</h4><p>“还不会”的题自动进错题集，考前回炉。</p></div></div>
-      <div class="manual-step"><div class="no"></div><div><h4>最后三天做模拟卷</h4><p>限时 120 分钟，像真考试一样写在纸上，交卷后对照答案给自己打分。</p></div></div>
+      <div class="manual-step"><div class="no"></div><div><h4>最后三天做模拟卷</h4><p>限时 120 分钟，像真考试一样写在纸上。交卷后每题都有考点、思路、分步解答、评分细则和易错点，照着细则给自己打分。</p></div></div>
     </div>
     <div class="card">
       <h3 style="margin-top:4px">按钮和开关是干嘛的</h3>
       <table class="switch-table">
         <tr><td>🔍 搜索</td><td>右上角放大镜，或按 <kbd>/</kbd>。可以搜题目、知识点、公式名（如“格林”“两边夹”“e^x”）。</td></tr>
-        <tr><td>◐ 护眼</td><td>右上角月牙。6 种纸张底色（默认暖黄）、暖光滤镜强度、字号、行距、字体，随时切换。</td></tr>
+        <tr><td>◐ 纸张</td><td>右上角月牙。3 种漫画纸（漫画白 / 单行本米白 / 夜读反白）、暖光滤镜强度、字号、行距、字体，随时切换。</td></tr>
         <tr><td>⏱ 计时器</td><td>右上角闹钟。正计时（做一道题用了多久）、倒计时（模拟考试）、番茄钟（25 分钟专注 + 5 分钟休息）。可拖动。</td></tr>
         <tr><td>逐步揭示</td><td>题目解析页顶部。打开后解析一段一段出现，每段都可以先自己想再点“下一步”。</td></tr>
         <tr><td>题目固定</td><td>看解析时题目不会跑掉：电脑上题目固定在左边；平板/手机上题目缩成一条吸在顶部，点一下展开。在「设置」里可以改成别的方式。</td></tr>
         <tr><td>会了 / 还不会</td><td>标记掌握情况。侧栏数字、首页进度、错题集都会跟着更新。</td></tr>
         <tr><td>笔记</td><td>每道题可以写几句自己的话，只保存在本机浏览器里。</td></tr>
-        <tr><td>贴纸</td><td>「设置与贴纸」里可以上传你自己保存的正版表情图，答对时会冒出来陪你。</td></tr>
+        <tr><td>墨墨</td><td>本站的小吉祥物（一滴墨水）。答对、打勾、交卷时会带着“拿下！”爆炸框跳出来；不想看可以在「设置」里关掉。</td></tr>
+        <tr><td>草稿纸分镜</td><td>重点题有一组彩色小图，告诉你考场上草图该怎么一笔笔画、每一步图上发生了什么变化。</td></tr>
       </table>
-      <div class="tip blue"><b>数据保存在哪？</b><p>进度、错题、笔记、贴纸都只存在<b>当前设备的浏览器</b>里。换手机/换浏览器不会同步；「设置」里可以导出、导入备份。</p></div>
+      <div class="tip blue"><b>数据保存在哪？</b><p>网站内容（讲解、题目、图、墨墨）所有设备打开都一样；只有你的<b>做题进度、错题、笔记</b>存在当前浏览器里。换设备时在「设置」里导出备份、到新设备导入即可。</p></div>
     </div>
   </div>
 
@@ -231,7 +246,6 @@ function todoLinks(todo) {
 function footer() {
   return `<footer class="footer">
   内容依据课程课件（§1.1–§4.3）整理，题目答案已逐一验算；如与老师课堂讲法不一致，以老师为准。<br>
-  页面中出现的“美叽”“大鼠”“水豚噜噜”等形象仅在你本人上传贴纸后显示，形象版权归其原作者及版权方所有，本站不提供、不传播任何角色图片，仅供个人学习使用。<br>
   公式渲染：KaTeX（MIT License）。</footer>`;
 }
 
@@ -259,7 +273,7 @@ route(/^\/plan$/, () => {
 route(/^\/learn$/, () => {
   setCrumb('知识讲解');
   const parts = { 一: '第一章 · 极限与连续', 二: '第二章 · 微分学', 三: '第三章 · 积分学', 四: '第四章 · 级数' };
-  let out = `<div class="page"><p class="eyebrow">14 节 · 每节先看“说人话”</p><h1>知识讲解</h1>`;
+  let out = `<div class="page"><p class="eyebrow">14 节 · 每节先看生活例子和“说人话”</p><h1>知识讲解</h1>`;
   for (const k of Object.keys(parts)) {
     out += `<h2>${parts[k]}</h2><div class="grid g3 quick-grid">` + SF.chapters.filter(c => c.part === k).map(c => {
       const L = SF.learn[c.id] || {}; const s = stats(chProblems(c.id));
@@ -278,7 +292,7 @@ route(/^\/learn\/([\d.]+)$/, (m) => {
   <div class="learn-head"><div class="sec">§${id}</div><div><p class="eyebrow">第${c.part}章 · 知识讲解</p><h1 style="margin:0">${c.title}</h1></div></div>
   <div class="learn-layout"><article class="prose" id="learn-body">
     <div class="one-line" style="margin-top:22px">${tex(L.one)}</div>
-    ${L.blocks.map((b, i) => `<section class="tool" id="b${i}"><div class="tool-h" data-fold><span class="n">${String(i + 1).padStart(2, '0')}</span><h3>${tex(b.h)}</h3><svg class="arrow" viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6"/></svg></div><div class="tool-b">${tex(b.html)}</div></section>`).join('')}
+    ${L.blocks.map((b, i) => `<section class="tool ${b.cls || ''}" id="b${i}"><div class="tool-h" data-fold><span class="n">${String(i + 1).padStart(2, '0')}</span><h3>${tex(b.h)}</h3><svg class="arrow" viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6"/></svg></div><div class="tool-b">${tex(b.html)}</div></section>`).join('')}
     <h2 id="b-p">这一节的题</h2>
     <div class="plist">${plist.map(pcard).join('') || '<div class="empty">本节暂无题目</div>'}</div>
     <div class="prob-foot">${prev ? `<a class="btn" href="#/learn/${prev.id}">← §${prev.id} ${prev.short}</a>` : '<span></span>'}${next ? `<a class="btn" href="#/learn/${next.id}">§${next.id} ${next.short} →</a>` : ''}</div>
@@ -296,7 +310,7 @@ function spyToc() {
 }
 function pcard(p) {
   const st = PROG[p.id];
-  return `<a class="pcard" href="#/p/${p.id}">${st ? `<i class="st ${st}" title="${st === 'ok' ? '会了' : st === 'wrong' ? '错题' : '看过'}"></i>` : ''}
+  return `<a class="pcard ${p.cw ? 'cw' : ''}" href="#/p/${p.id}">${st ? `<i class="st ${st}" title="${st === 'ok' ? '会了' : st === 'wrong' ? '错题' : '看过'}"></i>` : ''}
     <div class="top"><span class="id">${p.id}</span>${typeChip(p.type)}${tierChip(p.lv)}${stars(p.lv)}</div>
     <div class="t">${tex(p.title)}</div><div class="q">${tex(p.q)}</div></a>`;
 }
@@ -328,7 +342,7 @@ function bankFiltered() {
 function drawBank() {
   const l = bankFiltered(); $('#f-count').textContent = `共 ${l.length} 题`;
   let out = '';
-  if (!l.length) out = `<div class="empty">${stickerImg('')}这个筛选条件下没有题目，换个条件试试。</div>`;
+  if (!l.length) out = `<div class="empty">${stickerImg('think', 90)}这个筛选条件下没有题目，换个条件试试。</div>`;
   else if (BANK.sort === 'ch') {
     SF.chapters.forEach(c => { const g = l.filter(p => p.ch === c.id); if (!g.length) return; out += `<div class="group-title"><h2>§${c.id} ${c.title}</h2><a class="small" href="#/learn/${c.id}">先看讲解 →</a></div><div class="plist">${g.map(pcard).join('')}</div>`; });
   } else if (BANK.sort === 'lv') {
@@ -356,8 +370,9 @@ route(/^\/p\/([\w-]+)$/, (m, params) => {
   add('s-meaning', '?', '题目在说啥', p.meaning);
   add('s-point', '◎', '背后考什么 · 用哪个知识点', p.point);
   add('s-think', '💡', '怎么一步步想到这个方法', p.think + (p.vis ? `<div class="vis" data-vis="${p.vis}"></div>` : ''));
+  if (p.story && p.story.length) add('s-draw', '✎', '考场草图分镜：图是怎么一步步画出来的', `<p class="muted small" style="margin-top:0">${p.storyTip || '照着这几格在草稿纸上画一遍：每一格只多画一样东西，看清楚它对应解题的哪一步。'}</p>${SF.story(p.story)}`);
   add('s-first', '①', '考场上先干什么', p.first);
-  if (p.steps && p.steps.length) add('s-steps', '≡', '分步详解（不跳步）', `<div class="steps">${p.steps.map(s => `<div class="step"><h4>${s[0]}</h4><div>${s[1]}</div>${s[2] ? `<span class="why">${s[2]}</span>` : ''}</div>`).join('')}</div>`);
+  if (p.steps && p.steps.length) add('s-steps', '≡', '分步详解（一步一格，不跳步）', `<div class="steps">${p.steps.map(s => { const sk = s[3] ? SF.sk(s[3]) : ''; return `<div class="step ${sk ? 'has-sk' : ''}"><h4>${s[0]}</h4><div class="step-body"><div>${s[1]}${s[2] ? `<span class="why">${s[2]}</span>` : ''}</div>${sk ? `<div class="step-sk">${sk}</div>` : ''}</div></div>`; }).join('')}</div>`);
   if (p.ladder && p.ladder.length) add('s-ladder', '⇡', '拆成小题：从简单到原题', `<p class="muted small" style="margin-top:0">每个台阶先自己想，想不出再点“看答案”。最后一级就是原题。</p><div class="ladder">${p.ladder.map(r => `<div class="rung"><div>${r[0]}</div><button class="text-btn show-a">看答案</button><div class="a closed">${r[1]}</div></div>`).join('')}</div>`);
   add('s-std', '✍', '标准答题格式（照这个写在卷子上）', `<div class="std-paper">${p.std}</div>`);
   add('s-trap', '!', '易错点 · 扣分点', p.trap);
@@ -390,7 +405,7 @@ route(/^\/p\/([\w-]+)$/, (m, params) => {
   $$('[data-mark]').forEach(b => b.onclick = () => {
     const v = b.dataset.mark; PROG[p.id] = PROG[p.id] === v ? 'seen' : v; saveP(); updatePct();
     $$('[data-mark]').forEach(x => x.classList.toggle('on', PROG[p.id] === x.dataset.mark));
-    if (PROG[p.id] === 'ok') { toast('太好了，这题拿下 ✓'); popSticker(); } else if (PROG[p.id] === 'wrong') toast('已放进错题集，考前回来再做一遍');
+    if (PROG[p.id] === 'ok') { toast('这题拿下 ✓'); popSticker(); } else if (PROG[p.id] === 'wrong') toast('已放进错题集，考前回来再做一遍');
   });
   $('#btn-note').onclick = () => { const n = $('#qnote'); n.hidden = !n.hidden; if (!n.hidden) $('textarea', n).focus(); };
   $('#qnote textarea').oninput = e => { NOTES[p.id] = e.target.value; store.set('notes', NOTES); };
@@ -431,7 +446,7 @@ route(/^\/wrong$/, () => {
   ${l.length ? `<div class="row wrap" style="margin:10px 0"><a class="btn primary" href="#/p/${l[0].id}?from=wrong">从第一题开始回炉</a><button class="btn" id="w-print">打印错题（含标准答案）</button></div>
   <div class="plist">${l.map(p => pcard(p).replace(`href="#/p/${p.id}"`, `href="#/p/${p.id}?from=wrong"`) + (NOTES[p.id] ? '' : '')).join('')}</div>
   <div id="w-printarea" hidden>${l.map(p => `<div class="card flat" style="margin:10px 0"><b>${p.id} ${tex(p.title)}</b><div>${tex(p.q)}</div><hr><div class="prose">${tex(p.std)}</div>${NOTES[p.id] ? `<p class="muted">我的笔记：${esc(NOTES[p.id])}</p>` : ''}</div>`).join('')}</div>`
-    : `<div class="empty">${stickerImg('')}<p>错题集是空的。</p><p class="small">做题时点“还不会”，题目就会到这里来。</p><a class="btn" href="#/bank">去题库</a></div>`}
+    : `<div class="empty">${stickerImg('happy', 90)}<p>错题集是空的。</p><p class="small">做题时点“还不会”，题目就会到这里来。</p><a class="btn" href="#/bank">去题库</a></div>`}
   ${footer()}</div>`;
   const pb = $('#w-print'); if (pb) pb.onclick = () => { const a = $('#w-printarea'); a.hidden = false; $('.plist').hidden = true; window.print(); setTimeout(() => { a.hidden = true; $('.plist').hidden = false; }, 500); };
 });
@@ -450,10 +465,10 @@ route(/^\/exam$/, () => {
   setCrumb('模拟卷');
   const res = store.get('examRes', {});
   app.innerHTML = `<div class="page narrow"><p class="eyebrow">按“选择 + 填空 + 计算 + 证明”出题，题目都从课件练习题改编</p><h1>模拟卷</h1>
-  <p class="lead">建议：找一个安静的 2 小时，手机静音，题目写在纸上。选择题在网页上点选（自动判分），其余题交卷后对照答案给自己打分。</p>
+  <p class="lead">建议：找一个安静的 2 小时，手机静音，题目写在纸上。选择题在网页上点选（自动判分）；交卷后每道题都会展开<b>考点 → 思路 → 详细解答 → 评分细则 → 易错点</b>，照细则给自己打分，比只看答案更能知道自己丢在哪。</p>
   ${SF.exams.map(e => `<div class="card" style="margin-top:14px"><div class="row wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0">${e.title}</h3><p class="muted" style="margin:.2em 0 0">${e.desc}</p></div>
   ${res[e.id] ? `<div style="text-align:center"><div class="muted small">上次得分</div><div class="calc-out">${res[e.id].score}/${e.total}</div></div>` : ''}<a class="btn primary" href="#/exam/${e.id}">${res[e.id] ? '再做一次' : '开始'}</a></div></div>`).join('')}
-  <div class="tip"><b>怎么给自己打分</b><p>计算题：方法对、过程完整、结果对 → 满分；方法对但算错 → 一半左右；只写了公式 → 少量分。证明题：关键一步（造的函数/用的定理）写对就有一半分，条件验证写全才满分。</p></div>${footer()}</div>`;
+  <div class="tip"><b>怎么给自己打分</b><p>每道大题下面都有<b>评分细则表</b>：逐行对照，你写到了哪一行就拿那一行的分。一般规律：计算题“方法对、过程完整、结果对”才满分；证明题关键一步（造的函数 / 用的定理）写对就有一半分，条件验证写全才满分。</p></div>${footer()}</div>`;
 });
 route(/^\/exam\/(\w+)$/, (m) => {
   const e = SF.exams.find(x => x.id === m[1]); if (!e) return notFound();
@@ -463,8 +478,8 @@ route(/^\/exam\/(\w+)$/, (m) => {
   const body = e.secs.map(sec => `<div class="paper-sec">${sec.name}</div>` + sec.qs.map(q => { qn++; const k = 'q' + qn; q._k = k; q._n = qn;
     return `<div class="eq" data-k="${k}"><div class="eq-q"><span class="no">${qn}.</span><div style="min-width:0;flex:1">${tex(q.q)} <span class="muted small">（${q.pts} 分）</span></div></div>
     ${q.type === 'choice' ? `<div class="opts">${q.opts.map((o, j) => { const L = 'ABCD'[j]; return `<button data-opt="${L}">${L}. ${tex(o)}</button>`; }).join('')}</div>` : ''}
-    <div class="sol" hidden><b>答案：</b>${tex(q.ans)}<div class="prose">${tex(q.sol || '')}</div>${q.ref && byId[q.ref] ? `<p class="small">同类题精讲：<a href="#/p/${q.ref}">${q.ref} ${tex(byId[q.ref].title)}</a></p>` : ''}</div>
-    ${q.type !== 'choice' ? `<div class="self" hidden><span class="muted">给自己打分：</span><button class="btn sm" data-self="1">满分 ${q.pts}</button><button class="btn sm" data-self="0.5">一半 ${q.pts / 2}</button><button class="btn sm" data-self="0">0 分</button></div>` : ''}
+    <div class="sol" hidden><span class="sol-ans">答案：${tex(q.ans)}</span>${solHTML(q)}${q.ref && byId[q.ref] ? `<p class="small" style="margin-bottom:0">同类题精讲：<a href="#/p/${q.ref}">${q.ref} ${tex(byId[q.ref].title)}</a></p>` : ''}</div>
+    ${q.type !== 'choice' ? `<div class="self" hidden><span class="muted">对照细则给自己打分：</span><button class="btn sm" data-self="1">满分 ${q.pts}</button>${q.pts >= 10 ? `<button class="btn sm" data-self="0.7">7 分</button>` : ''}<button class="btn sm" data-self="0.5">一半 ${q.pts / 2}</button>${q.pts >= 10 ? `<button class="btn sm" data-self="0.3">3 分</button>` : ''}<button class="btn sm" data-self="0">0 分</button></div>` : ''}
     </div>`; }).join('')).join('');
   app.innerHTML = `<div class="page"><div class="paper">
     <div class="exam-bar no-print"><span class="clock" id="ex-clock">${fmt(e.time * 60)}</span><span class="muted small" id="ex-state">未开始</span><span class="spacer"></span>
@@ -485,7 +500,7 @@ route(/^\/exam\/(\w+)$/, (m) => {
   const showResult = () => {
     let auto = 0, self = 0, pending = 0;
     allQs.forEach(q => { if (q.type === 'choice') { if (st.ans[q._k] === q.ans.replace(/[^A-D]/g, '')) auto += q.pts; } else if (st.self[q._k] != null) self += q.pts * st.self[q._k]; else pending++; });
-    const score = auto + self; const r = $('#ex-result'); r.hidden = false;
+    const score = Math.round((auto + self) * 10) / 10; const r = $('#ex-result'); r.hidden = false;
     r.innerHTML = `<div class="muted">本卷得分</div><div class="score-big">${score}<span class="muted" style="font-size:22px">/${e.total}</span></div><p class="muted">选择题自动判分 ${auto} 分 · 自评 ${self} 分${pending ? ` · 还有 ${pending} 题没自评` : ''}</p>
     <div class="row wrap" style="justify-content:center"><button class="btn" id="ex-towrong">把丢分题的同类题加入错题集</button><a class="btn" href="#/exam">返回</a></div>`;
     const res = store.get('examRes', {}); res[e.id] = { score, at: Date.now() }; store.set('examRes', res);
@@ -499,10 +514,24 @@ route(/^\/exam\/(\w+)$/, (m) => {
   const tick = () => { if (!document.body.contains($('#ex-clock'))) { clearInterval(iv); app.onclick = null; return; } const left = e.time * 60 - Math.floor((Date.now() - st.start) / 1000); $('#ex-clock').textContent = fmt(Math.max(0, left)); $('#ex-clock').style.color = left < 600 ? 'var(--red)' : ''; if (left <= 0) { clearInterval(iv); toast('时间到！可以交卷了'); } };
   if (st.start && !st.submitted) { iv = setInterval(tick, 1000); tick(); }
   $('#ex-start').onclick = () => { if (!st.start) { st.start = Date.now(); store.set(key, st); } clearInterval(iv); iv = setInterval(tick, 1000); tick(); toast('开始计时，加油'); };
-  $('#ex-submit').onclick = () => { if (!st.submitted && !confirm('确定交卷？交卷后会显示答案。')) return; st.submitted = true; clearInterval(iv); store.set(key, st); paint(); $('#ex-result').scrollIntoView({ behavior: 'smooth' }); popSticker(); };
+  $('#ex-submit').onclick = () => { if (!st.submitted && !confirm('确定交卷？交卷后会显示答案。')) return; st.submitted = true; clearInterval(iv); store.set(key, st); paint(); $('#ex-result').scrollIntoView({ behavior: 'smooth' }); popSticker('交卷！'); };
   $('#ex-reset').onclick = () => { if (!confirm('清空这套卷子的作答记录？')) return; st = { ans: {}, self: {}, submitted: false, start: null }; store.set(key, st); clearInterval(iv); $('#ex-clock').textContent = fmt(e.time * 60); $('#ex-result').hidden = true; paint(); };
   paint();
 });
+function solHTML(q) {
+  const o = q.sol; if (!o) return '';
+  if (typeof o === 'string') return `<div class="prose">${tex(o)}</div>`;
+  const part = (cls, lbl, body) => body ? `<div class="sol-part ${cls}"><span class="lbl">${lbl}</span><div class="prose">${body}</div></div>` : '';
+  let h = '';
+  h += part('k', '考点', o.k && tex(o.k));
+  if (o.opts) h += part('opts-why', '逐个选项看', `<ul>${o.opts.map((t, j) => `<li><b>${'ABCD'[j]}</b>　${tex(t)}</li>`).join('')}</ul>`);
+  h += part('idea', '思路：怎么想到', o.idea && tex(o.idea));
+  if (o.steps) h += part('steps', '详细解答', `<div class="sol-steps">${o.steps.map(s => Array.isArray(s) ? `<div>${tex(s[0])}${s[1] ? `<span class="why">${tex(s[1])}</span>` : ''}</div>` : `<div>${tex(s)}</div>`).join('')}</div>`);
+  if (o.sk) h += `<div class="sk">${SF.sk(o.sk)}</div>`;
+  if (o.score) h += part('score', `评分细则（共 ${q.pts} 分）`, `<table>${o.score.map(r => `<tr><td>${tex(r[0])}</td><td>${r[1]} 分</td></tr>`).join('')}</table>`);
+  h += part('trap', '易错 · 扣分点', o.trap && tex(o.trap));
+  return h;
+}
 const fmt = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
 
 /* =============== 页面：我的（手机） =============== */
@@ -510,25 +539,25 @@ route(/^\/me$/, () => {
   setCrumb('我的');
   const st = stats();
   app.innerHTML = `<div class="page narrow"><h1>我的</h1>
-  <div class="card"><div class="row"><div style="flex:1"><div class="muted small">掌握度</div><div class="calc-out">${Math.round(st.ok / st.total * 100)}%</div></div>${stickerImg('').replace('<img', '<img style="width:70px;height:70px;object-fit:contain"')}</div>
+  <div class="card"><div class="row"><div style="flex:1"><div class="muted small">掌握度</div><div class="calc-out">${Math.round(st.ok / st.total * 100)}%</div></div>${SF.mascot(st.ok ? 'happy' : 'think', 64)}</div>
   <div class="stat-row"><span><b>${st.ok}</b>会了</span><span><b>${st.wrong}</b>错题</span><span><b>${daysLeft()}</b>天后考试</span></div></div>
   <div class="grid quick-grid" style="margin-top:14px">
     <a class="card" href="#/plan"><h4 style="margin:0">☰ 速成路线</h4><p>14 天每日任务</p></a>
     <a class="card" href="#/wrong"><h4 style="margin:0">✗ 错题集 ${st.wrong ? `<span class="badge" style="margin-left:6px">${st.wrong}</span>` : ''}</h4><p>点了“还不会”的题</p></a>
     <a class="card" href="#/exam"><h4 style="margin:0">◷ 模拟卷</h4><p>3 套限时模拟</p></a>
-    <a class="card" href="#/settings"><h4 style="margin:0">⚙ 设置与贴纸</h4><p>护眼色、字号、题目固定方式、贴纸</p></a>
+    <a class="card" href="#/settings"><h4 style="margin:0">⚙ 设置</h4><p>纸张颜色、字号、题目固定方式、漫画效果</p></a>
     <a class="card" href="#/home#manual" onclick="setTimeout(()=>document.getElementById('manual')?.scrollIntoView(),300)"><h4 style="margin:0">? 说明书</h4><p>各功能怎么用</p></a>
   </div>${footer()}</div>`;
 });
 
 /* =============== 页面：设置 =============== */
-const THEMES = [['paper', '纸张暖黄', '#f3e9d2', '#b8692f'], ['bean', '豆沙绿', '#dfe9d4', '#4f7d43'], ['latte', '奶咖', '#ece2d6', '#8d5a3b'], ['sakura', '樱花粉', '#f5e6e2', '#c25f78'], ['moon', '月白', '#eceee7', '#3f7a78'], ['night', '夜读', '#1d1a16', '#e0a064']];
+const THEMES = [['manga', '彩漫日光', '#fff4dc', ['#1f6fe0', '#e8352b', '#ffd23f'], 'rgba(31,111,224,.25)'], ['tone', '复古美漫', '#efe3c6', ['#2a5d9f', '#c8372d', '#f2c230'], 'rgba(200,55,45,.25)'], ['night', '霓虹夜读', '#12131c', ['#5ea8ff', '#ff5c5c', '#ffd84d'], 'rgba(94,168,255,.3)']];
 function themePanel(full) {
-  const sw = THEMES.map(([k, n, bg, ac]) => `<div class="swatch ${S.theme === k ? 'on' : ''}" data-theme="${k}"><div class="sw" style="background:${bg}"><i style="background:${ac}"></i><i style="background:${ac};opacity:.4;width:26px"></i></div>${n}</div>`).join('');
+  const sw = THEMES.map(([k, n, bg, cs, dot]) => `<div class="swatch ${S.theme === k ? 'on' : ''}" data-theme="${k}"><div class="sw" style="background-color:${bg};background-image:radial-gradient(${dot} 1.1px,transparent 1.5px)"><i style="background:${cs[0]}"></i><i style="background:${cs[1]};width:10px"></i><i style="background:${cs[2]};width:26px"></i></div>${n}</div>`).join('');
   const r = (key, lbl, sub, min, max, step, unit) => `<div class="set-row"><div class="txt"><b>${lbl}</b><span>${sub}</span></div><div class="ctl wide"><input type="range" min="${min}" max="${max}" step="${step}" value="${S[key]}" data-range="${key}"><output>${S[key]}${unit}</output></div></div>`;
   const tg = (key, lbl, sub) => `<div class="set-row"><div class="txt"><b>${lbl}</b><span>${sub}</span></div><div class="ctl"><button class="toggle ${S[key] ? 'on' : ''}" data-tg="${key}"></button></div></div>`;
   const sg = (key, lbl, sub, items) => `<div class="set-row"><div class="txt"><b>${lbl}</b><span>${sub}</span></div><div class="ctl"><div class="seg" data-sg="${key}">${items.map(([v, t]) => `<button data-v="${v}" class="${S[key] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div></div>`;
-  return `<h3>护眼底色</h3><div class="theme-swatches">${sw}</div>
+  return `<h3>彩漫配色</h3><div class="theme-swatches">${sw}</div>
   ${r('warm', '暖光滤镜', '给整个屏幕加一层暖黄色，晚上看更不刺眼', 0, 30, 1, '%')}
   ${r('fs', '字号', '正文文字大小', 14, 22, 1, 'px')}
   ${r('lh', '行距', '行与行之间的空隙，大一点更好读', 1.5, 2.2, 0.05, '')}
@@ -540,7 +569,7 @@ function themePanel(full) {
   ${tg('stars', '显示难度星级', '★ 必拿 / ★★ 争取 / ★★★ 冲刺')}
   ${tg('motion', '过渡动画', '页面切换、展开收起的动画；关掉更省电')}
   ${isApple ? tg('glass', '苹果设备毛玻璃材质', '顶栏、底栏、弹出面板使用系统同款半透明模糊') : ''}
-  ${tg('sticker', '显示贴纸', '打勾、答对、空页面时出现你上传的贴纸')}` : `<div style="text-align:center;margin-top:12px"><a class="btn" href="#/settings" onclick="document.getElementById('theme-layer').hidden=true">更多设置 →</a></div>`}`;
+  ${tg('pop', '漫画效果字', '答对、打勾、交卷时弹出墨墨和“拿下！”爆炸框')}` : `<div style="text-align:center;margin-top:12px"><a class="btn" href="#/settings" onclick="document.getElementById('theme-layer').hidden=true">更多设置 →</a></div>`}`;
 }
 function bindPanel(root) {
   $$('[data-theme]', root).forEach(el => el.onclick = () => { S.theme = el.dataset.theme; saveS(); applySettings(); $$('[data-theme]', root).forEach(x => x.classList.toggle('on', x === el)); SF.vis && SF.vis.redrawAll(); });
@@ -548,36 +577,23 @@ function bindPanel(root) {
   $$('[data-tg]', root).forEach(el => el.onclick = () => { const k = el.dataset.tg; S[k] = !S[k]; el.classList.toggle('on', S[k]); saveS(); applySettings(); });
   $$('[data-sg]', root).forEach(sg => sg.onclick = e => { const b = e.target.closest('button'); if (!b) return; S[sg.dataset.sg] = b.dataset.v; saveS(); applySettings(); $$('button', sg).forEach(x => x.classList.toggle('on', x === b)); });
 }
-const SLOTS = [['meiji', '美叽'], ['dashu', '大鼠'], ['lulu', '水豚噜噜'], ['extra', '自选']];
 route(/^\/settings$/, () => {
-  setCrumb('设置与贴纸');
-  app.innerHTML = `<div class="page narrow"><h1>设置与贴纸</h1>
+  setCrumb('设置');
+  app.innerHTML = `<div class="page narrow"><h1>设置</h1>
   <div class="card">${themePanel(true)}</div>
-  <h2>我的贴纸</h2>
-  <div class="card"><p class="muted" style="margin-top:0">把你自己从官方渠道保存的正版表情图（PNG/GIF/JPG）放进来。它们只保存在这台设备里，会在你打勾、答对、交卷、空页面时出现。本站不提供角色图片。</p>
-    <div class="sticker-slots">${SLOTS.map(([k, n]) => `<div class="slot"><div class="pic">${STK[k] ? `<img src="${STK[k]}" alt="${n}">` : '还没有图片'}</div><b>${n}</b><div class="row"><label class="btn sm">上传<input type="file" accept="image/*" data-slot="${k}" hidden></label>${STK[k] ? `<button class="btn sm ghost" data-clear="${k}">移除</button>` : ''}</div></div>`).join('')}</div>
-    <p class="small muted">图片会自动压缩到 320px 以内，避免占满浏览器存储。</p></div>
   <h2>数据</h2>
+  ${say('think', '<b>墨墨：</b>讲解、题目、图片在任何设备上打开都一样；只有你的进度、错题、笔记存在这个浏览器里。换设备前先“导出备份”，到新设备“导入备份”就接上了。')}
   <div class="card"><div class="set-row"><div class="txt"><b>导出备份</b><span>进度、错题、笔记、设置打包成一个文件</span></div><div class="ctl"><button class="btn sm" id="d-exp">导出</button></div></div>
   <div class="set-row"><div class="txt"><b>导入备份</b><span>在新设备上恢复</span></div><div class="ctl"><label class="btn sm">导入<input type="file" id="d-imp" accept=".json,application/json" hidden></label></div></div>
-  <div class="set-row"><div class="txt"><b>清空做题记录</b><span>所有“会了/错题”状态和笔记清零（设置和贴纸保留）</span></div><div class="ctl"><button class="btn sm bad" id="d-clr">清空</button></div></div></div>
+  <div class="set-row"><div class="txt"><b>清空做题记录</b><span>所有“会了/错题”状态和笔记清零（设置保留）</span></div><div class="ctl"><button class="btn sm bad" id="d-clr">清空</button></div></div></div>
   ${footer()}</div>`;
   bindPanel(app);
-  $$('[data-slot]').forEach(inp => inp.onchange = () => { const f = inp.files[0]; if (!f) return; shrink(f, 320).then(url => { STK[inp.dataset.slot] = url; store.set('stickers', STK); render(); popSticker(); }); });
-  $$('[data-clear]').forEach(b => b.onclick = () => { delete STK[b.dataset.clear]; store.set('stickers', STK); render(); });
   $('#d-exp').onclick = () => { const data = { v: 1, settings: S, progress: PROG, notes: NOTES, plan: store.get('planDone', {}), exams: store.get('examRes', {}) }; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = '数分速成-备份.json'; a.click(); };
-  $('#d-imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (d.settings) { S = Object.assign({}, DEF, d.settings); saveS(); } if (d.progress) { PROG = d.progress; saveP(); } if (d.notes) { NOTES = d.notes; store.set('notes', NOTES); } if (d.plan) store.set('planDone', d.plan); if (d.exams) store.set('examRes', d.exams); applySettings(); updatePct(); toast('导入成功'); render(); } catch (err) { toast('文件格式不对'); } }); };
+  $('#d-imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (d.settings) { S = Object.assign({}, DEF, d.settings); if (!['manga', 'tone', 'night'].includes(S.theme)) S.theme = 'manga'; delete S.sticker; saveS(); } if (d.progress) { PROG = d.progress; saveP(); } if (d.notes) { NOTES = d.notes; store.set('notes', NOTES); } if (d.plan) store.set('planDone', d.plan); if (d.exams) store.set('examRes', d.exams); applySettings(); updatePct(); toast('导入成功'); render(); } catch (err) { toast('文件格式不对'); } }); };
   $('#d-clr').onclick = () => { if (confirm('确定清空全部做题记录和笔记？这个操作不能撤销。')) { PROG = {}; NOTES = {}; saveP(); store.set('notes', NOTES); updatePct(); toast('已清空'); } };
 });
-function shrink(file, max) {
-  return new Promise(res => {
-    if (/gif$/i.test(file.type) && file.size < 400000) { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); return; }
-    const img = new Image(); img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/png')); URL.revokeObjectURL(img.src); };
-    img.src = URL.createObjectURL(file);
-  });
-}
 
-function notFound() { setCrumb('没找到'); app.innerHTML = `<div class="page narrow"><div class="empty">${stickerImg('')}<h2>这个页面不存在</h2><a class="btn" href="#/home">回首页</a></div></div>`; }
+function notFound() { setCrumb('没找到'); app.innerHTML = `<div class="page narrow"><div class="empty">${stickerImg('shock', 90)}<h2>这个页面不存在</h2><a class="btn" href="#/home">回首页</a></div></div>`; }
 
 /* ---------------- 主题快捷面板 ---------------- */
 $('#btn-theme').onclick = () => { const sh = $('#theme-sheet'); sh.innerHTML = '<div class="grab"></div>' + themePanel(false); bindPanel(sh); $('#theme-layer').hidden = false; };
@@ -591,7 +607,7 @@ function buildIndex() {
   SF.chapters.forEach(c => { const L = SF.learn[c.id]; if (!L) return; IDX.push({ g: '知识讲解', t: `§${c.id} ${c.title}`, d: plain(L.one), k: (c.title + ' ' + L.one + ' ' + (L.tagline || '')).toLowerCase(), h: '#/learn/' + c.id });
     L.blocks.forEach((b, i) => IDX.push({ g: '知识讲解', t: `§${c.id} · ${plain(b.h)}`, d: plain(b.html).slice(0, 80), k: (b.h + ' ' + plain(b.html)).toLowerCase(), h: '#/learn/' + c.id, anchor: 'b' + i })); });
   SF.cheat.forEach((c, i) => IDX.push({ g: '速查表', t: c.t, d: plain(c.items.join(' ')).slice(0, 80), k: (c.t + ' ' + c.items.join(' ')).toLowerCase().replace(/\\/g, ''), h: '#/cheat', anchor: 'cj' + i }));
-  [['首页 · 说明书', '#/home'], ['速成路线', '#/plan'], ['错题集', '#/wrong'], ['模拟卷', '#/exam'], ['设置与贴纸 · 护眼色', '#/settings'], ['总评估算器', '#/home']].forEach(([t, h]) => IDX.push({ g: '页面', t, d: '', k: t.toLowerCase(), h }));
+  [['首页 · 说明书', '#/home'], ['速成路线', '#/plan'], ['错题集', '#/wrong'], ['模拟卷', '#/exam'], ['设置 · 纸张颜色 · 备份', '#/settings'], ['总评估算器', '#/home']].forEach(([t, h]) => IDX.push({ g: '页面', t, d: '', k: t.toLowerCase(), h }));
 }
 let srSel = 0, srItems = [];
 function openSearch() { if (!IDX) buildIndex(); $('#search-layer').hidden = false; const i = $('#search-input'); i.value = ''; doSearch(''); setTimeout(() => i.focus(), 30); }

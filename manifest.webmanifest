@@ -3,8 +3,8 @@
   "short_name": "数分速成",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f7efdc",
-  "theme_color": "#f7efdc",
+  "background_color": "#fff4dc",
+  "theme_color": "#ffd23f",
   "lang": "zh-CN",
   "icons": [
     { "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml" },
