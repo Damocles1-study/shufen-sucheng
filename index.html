@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3e9d2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="数分速成">
+<meta name="description" content="数学分析选讲 · 考前速成：知识讲解、课件练习题逐步精讲、速查表、错题集、模拟卷。">
+<title>数分考试速成</title>
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+/* 首屏前先套用主题，避免闪烁 */
+(function(){try{var s=JSON.parse(localStorage.getItem('sf.settings')||'{}');var d=document.documentElement;
+d.dataset.theme=s.theme||'paper';d.style.setProperty('--fs',(s.fs||17)+'px');d.style.setProperty('--lh',s.lh||1.85);
+d.dataset.font=s.font||'sans';if(s.motion===false)d.dataset.motion='off';}catch(e){}})();
+</script>
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<div id="warm-filter" aria-hidden="true"></div>
+
+<!-- 顶栏 -->
+<header class="topbar" id="topbar">
+  <button class="icon-btn only-narrow" id="btn-menu" aria-label="打开目录"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <a class="brand" href="#/home" aria-label="回到首页">
+    <span class="brand-mark">∫</span><span class="brand-text">数分考试速成</span>
+  </a>
+  <div class="topbar-mid" id="crumb"></div>
+  <div class="topbar-actions">
+    <button class="search-trigger" id="btn-search" aria-label="搜索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span class="st-text">搜题目、知识点、公式</span><kbd class="st-kbd">/</kbd></button>
+    <button class="icon-btn" id="btn-timer" aria-label="计时器"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg></button>
+    <button class="icon-btn" id="btn-theme" aria-label="护眼色与阅读设置"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5c0-1.2-1-1.6-1.9-1.2a3.6 3.6 0 0 1-4.9-4.9c.4-.9 0-1.9-1.2-1.9z"/></svg></button>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- 侧栏（大屏常驻，小屏抽屉） -->
+  <nav class="sidenav" id="sidenav" aria-label="主导航">
+    <div class="nav-group">
+      <a href="#/home" data-nav="home"><i>⌂</i>首页 · 说明书</a>
+      <a href="#/plan" data-nav="plan"><i>☰</i>速成路线</a>
+    </div>
+    <div class="nav-title">知识讲解</div>
+    <div class="nav-group" id="nav-learn"></div>
+    <div class="nav-title">练习</div>
+    <div class="nav-group">
+      <a href="#/bank" data-nav="bank"><i>✎</i>题库</a>
+      <a href="#/wrong" data-nav="wrong"><i>✗</i>错题集<b class="badge" id="wrong-count"></b></a>
+      <a href="#/exam" data-nav="exam"><i>◷</i>模拟卷</a>
+    </div>
+    <div class="nav-title">工具</div>
+    <div class="nav-group">
+      <a href="#/cheat" data-nav="cheat"><i>≡</i>速查表</a>
+      <a href="#/settings" data-nav="settings"><i>⚙</i>设置与贴纸</a>
+    </div>
+  </nav>
+  <div class="scrim" id="scrim"></div>
+
+  <main id="app" tabindex="-1"></main>
+</div>
+
+<!-- 手机底部标签栏 -->
+<nav class="tabbar" id="tabbar" aria-label="快捷导航">
+  <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span>首页</span></a>
+  <a href="#/learn" data-tab="learn"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span>讲解</span></a>
+  <a href="#/bank" data-tab="bank"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5V20a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M9 11h6M9 15h6M9 7h3"/></svg><span>题库</span></a>
+  <a href="#/cheat" data-tab="cheat"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>速查</span></a>
+  <a href="#/me" data-tab="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg><span>我的</span></a>
+</nav>
+
+<!-- 搜索层 -->
+<div class="overlay" id="search-layer" hidden>
+  <div class="search-box" role="dialog" aria-label="搜索">
+    <div class="search-input-row">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input id="search-input" type="search" placeholder="比如：两边夹、格林公式、递推、e^x、泰勒…" autocomplete="off">
+      <button class="text-btn" id="search-close">取消</button>
+    </div>
+    <div class="search-hint" id="search-hint">可以搜 题目关键词 / 知识点 / 公式名。<b>↑↓</b> 选择，<b>回车</b> 打开。</div>
+    <div class="search-results" id="search-results"></div>
+  </div>
+</div>
+
+<!-- 设置抽屉（护眼色快捷面板） -->
+<div class="overlay soft" id="theme-layer" hidden>
+  <div class="sheet" id="theme-sheet" role="dialog" aria-label="阅读设置"></div>
+</div>
+
+<!-- 题干浮层（手机看解析时临时看题） -->
+<div class="overlay soft" id="qsheet-layer" hidden>
+  <div class="sheet qsheet" id="qsheet" role="dialog" aria-label="题目"></div>
+</div>
+
+<!-- 计时器 -->
+<div class="timer" id="timer" hidden>
+  <div class="timer-head" id="timer-drag">
+    <div class="timer-modes" id="timer-modes">
+      <button data-mode="up" class="on">正计时</button><button data-mode="down">倒计时</button><button data-mode="tomato">番茄</button>
+    </div>
+    <button class="icon-btn tiny" id="timer-close" aria-label="收起计时器"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="timer-face" id="timer-face">00:00</div>
+  <div class="timer-sub" id="timer-sub">点开始，专心做一道题</div>
+  <div class="timer-presets" id="timer-presets" hidden>
+    <button data-min="10">10分</button><button data-min="30">30分</button><button data-min="60">60分</button><button data-min="120">120分</button>
+  </div>
+  <div class="timer-ctrl">
+    <button class="btn primary" id="timer-start">开始</button>
+    <button class="btn" id="timer-reset">归零</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- KaTeX：多源回退加载，保证国内外都能显示公式 -->
+<script>
+(function(){
+  var V='0.16.9';
+  var bases=[
+    'https://cdn.staticfile.net/KaTeX/'+V+'/',
+    'https://cdn.bootcdn.net/ajax/libs/KaTeX/'+V+'/',
+    'https://cdn.jsdelivr.net/npm/katex@'+V+'/dist/',
+    'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/'+V+'/',
+    'https://unpkg.com/katex@'+V+'/dist/'
+  ];
+  var i=0;
+  function next(){
+    if(i>=bases.length){window.__katexFailed=true;document.dispatchEvent(new Event('katex-failed'));return;}
+    var b=bases[i++];
+    var s=document.createElement('script');s.src=b+'katex.min.js';s.async=true;
+    var t=setTimeout(function(){s.onload=s.onerror=null;next();},6000);
+    s.onload=function(){clearTimeout(t);
+      var l=document.createElement('link');l.rel='stylesheet';l.href=b+'katex.min.css';document.head.appendChild(l);
+      document.dispatchEvent(new Event('katex-ready'));};
+    s.onerror=function(){clearTimeout(t);next();};
+    document.head.appendChild(s);
+  }
+  next();
+})();
+</script>
+<script src="data/meta.js"></script>
+<script src="data/learn.js"></script>
+<script src="data/p1.js"></script>
+<script src="data/p2.js"></script>
+<script src="data/p3.js"></script>
+<script src="data/p4.js"></script>
+<script src="data/exams.js"></script>
+<script src="data/cheat.js"></script>
+<script src="assets/js/vis.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
