@@ -19,7 +19,7 @@ if (!['manga', 'tone', 'night'].includes(S.theme)) S.theme = S.theme === 'night'
 delete S.sticker;
 let PROG = store.get('progress', {});   // id -> ok | wrong | seen
 let NOTES = store.get('notes', {});
-try { localStorage.removeItem('sf.stickers'); } catch (e) {}
+// 旧版贴纸不再显示，保留本机存档。
 const saveS = () => store.set('settings', S);
 const saveP = () => { store.set('progress', PROG); updateBadges(); };
 
